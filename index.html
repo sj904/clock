@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>考勤管理系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>考勤管理系统</h1>
+            <nav>
+                <button class="nav-btn" data-tab="shift">班次管理</button>
+                <button class="nav-btn active" data-tab="schedule">排班表</button>
+                <button class="nav-btn" data-tab="punch">考勤打卡</button>
+                <button class="nav-btn" data-tab="report">考勤日报</button>
+            </nav>
+        </header>
+
+        <main>
+            <section id="shift" class="tab-content">
+                <div class="section-header">
+                    <h2>班次管理</h2>
+                    <div class="header-actions">
+                        <label class="show-inactive-label">
+                            <input type="checkbox" id="showInactiveShifts">
+                            显示已停用班次
+                        </label>
+                        <button id="addShiftBtn" class="btn btn-primary">添加班次</button>
+                    </div>
+                </div>
+
+                <div class="shift-display">
+                    <div id="shiftList" class="shift-list">
+                        <p class="no-data">加载中...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="schedule" class="tab-content active">
+                <div class="section-header">
+                    <h2>排班管理</h2>
+                    <button id="addScheduleBtn" class="btn btn-primary">添加排班</button>
+                </div>
+
+                <div class="schedule-controls">
+                    <label for="scheduleMonth">选择月份：</label>
+                    <input type="month" id="scheduleMonth">
+                    <button id="viewMonthlyScheduleBtn" class="btn btn-secondary">查看排班</button>
+                    <button id="viewCurrentMonthBtn" class="btn btn-secondary">本月排班</button>
+                </div>
+
+                <div class="schedule-display">
+                    <h3 id="scheduleTitle">本月排班</h3>
+                    <div id="scheduleList" class="schedule-list month-view">
+                        <p class="no-data">暂无排班记录</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="punch" class="tab-content">
+                <div class="section-header">
+                    <h2>考勤打卡</h2>
+                </div>
+
+                <div class="punch-container">
+                    <div class="current-time">
+                        <p id="currentDate"></p>
+                        <p id="currentTime"></p>
+                    </div>
+
+                    <div class="punch-status">
+                        <div class="status-item">
+                            <span class="status-label">今日班次：</span>
+                            <span id="todayShift" class="status-value">无排班</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">上班时间：</span>
+                            <span id="startTime" class="status-value">--:--</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">下班时间：</span>
+                            <span id="endTime" class="status-value">--:--</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">上班打卡：</span>
+                            <span id="punchInStatus" class="status-value status-pending">未打卡</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">下班打卡：</span>
+                            <span id="punchOutStatus" class="status-value status-pending">未打卡</span>
+                        </div>
+                    </div>
+
+                    <div class="punch-actions">
+                        <button id="punchInBtn" class="btn btn-primary btn-large">上班打卡</button>
+                        <button id="punchOutBtn" class="btn btn-secondary btn-large">下班打卡</button>
+                    </div>
+
+                    <div class="today-punches">
+                        <h3>今日打卡记录</h3>
+                        <div id="todayPunchesList" class="punches-list">
+                            <p class="no-data">今日暂无打卡记录</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="report" class="tab-content">
+                <div class="section-header">
+                    <h2>考勤日报</h2>
+                </div>
+
+                <div class="report-controls">
+                    <label for="reportDate">选择日期：</label>
+                    <input type="date" id="reportDate">
+                    <button id="viewReportBtn" class="btn btn-secondary">查看日报</button>
+                    <button id="viewWeeklyReportBtn" class="btn btn-secondary">本周日报</button>
+                    <button id="viewMonthlyReportBtn" class="btn btn-secondary">本月日报</button>
+                </div>
+
+                <div class="report-summary" id="reportSummary">
+                    <h3 id="reportTitle">今日考勤统计</h3>
+                    <div class="summary-cards">
+                        <div class="summary-card">
+                            <p class="summary-label">应出勤天数</p>
+                            <p class="summary-value" id="totalDays">0</p>
+                        </div>
+                        <div class="summary-card">
+                            <p class="summary-label">实际出勤</p>
+                            <p class="summary-value" id="attendedDays">0</p>
+                        </div>
+                        <div class="summary-card">
+                            <p class="summary-label">迟到次数</p>
+                            <p class="summary-value" id="lateCount">0</p>
+                        </div>
+                        <div class="summary-card">
+                            <p class="summary-label">早退次数</p>
+                            <p class="summary-value" id="earlyLeaveCount">0</p>
+                        </div>
+                        <div class="summary-card">
+                            <p class="summary-label">缺勤天数</p>
+                            <p class="summary-value" id="absentDays">0</p>
+                        </div>
+                        <div class="summary-card">
+                            <p class="summary-label">出勤率</p>
+                            <p class="summary-value" id="attendanceRate">0%</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="report-details">
+                    <h3>考勤明细</h3>
+                    <div id="reportList" class="report-list">
+                        <p class="no-data">暂无考勤记录</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="scheduleModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">添加排班</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="scheduleForm">
+                <div class="form-group">
+                    <label for="modalDate">日期：</label>
+                    <input type="date" id="modalDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="shiftType">选择班次：</label>
+                    <select id="shiftType">
+                        <option value="">请选择班次</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="scheduleNote">备注：</label>
+                    <input type="text" id="scheduleNote" placeholder="可选">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary modal-close">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="shiftModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="shiftModalTitle">添加班次</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="shiftForm">
+                <div class="form-group">
+                    <label for="shiftName">班次名称：</label>
+                    <input type="text" id="shiftName" placeholder="例如：早班、中班等" required>
+                </div>
+                <div class="form-group">
+                    <label>班次时间：</label>
+                    <div class="time-inputs">
+                        <input type="time" id="shiftStartTime" required>
+                        <span>至</span>
+                        <input type="time" id="shiftEndTime" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="shiftDescription">描述（可选）：</label>
+                    <input type="text" id="shiftDescription" placeholder="例如：标准上班时间">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary modal-close">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal">
+        <div class="modal-content modal-confirm">
+            <div class="modal-header">
+                <h3>确认操作</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <p id="confirmMessage"></p>
+            <div class="form-actions">
+                <button class="btn btn-secondary modal-close">取消</button>
+                <button id="confirmBtn" class="btn btn-primary">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="storage.js"></script>
+    <script src="utils.js"></script>
+    <script src="shift.js"></script>
+    <script src="schedule.js"></script>
+    <script src="punch.js"></script>
+    <script src="report.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
