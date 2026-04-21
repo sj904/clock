@@ -235,11 +235,11 @@ class ReportModule {
         const schedule = report.schedule;
         let shiftName = '';
 
-        if (schedule.shiftType === 'custom') {
-            shiftName = '自定义';
+        if (schedule.shiftName) {
+            shiftName = schedule.shiftName;
         } else {
-            const shift = SHIFT_TYPES[schedule.shiftType];
-            shiftName = shift ? shift.name : '未知';
+            const shiftInfo = ShiftManager.getShiftInfo(schedule.shiftType);
+            shiftName = shiftInfo ? shiftInfo.name : '未知';
         }
 
         return `${shiftName} (${schedule.startTime} - ${schedule.endTime})`;

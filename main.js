@@ -65,6 +65,11 @@ class App {
      */
     refreshModule(tabId) {
         switch (tabId) {
+            case 'shift':
+                if (window.shiftModule) {
+                    window.shiftModule.refresh();
+                }
+                break;
             case 'schedule':
                 if (window.scheduleModule) {
                     window.scheduleModule.refreshCurrentView();
@@ -105,13 +110,17 @@ class App {
                 switch (e.key) {
                     case '1':
                         e.preventDefault();
-                        this.switchTab('schedule');
+                        this.switchTab('shift');
                         break;
                     case '2':
                         e.preventDefault();
-                        this.switchTab('punch');
+                        this.switchTab('schedule');
                         break;
                     case '3':
+                        e.preventDefault();
+                        this.switchTab('punch');
+                        break;
+                    case '4':
                         e.preventDefault();
                         this.switchTab('report');
                         break;

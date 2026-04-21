@@ -7,7 +7,8 @@
 const STORAGE_KEYS = {
     SCHEDULES: 'attendance_schedules',
     PUNCHES: 'attendance_punches',
-    DAILY_REPORTS: 'attendance_daily_reports'
+    DAILY_REPORTS: 'attendance_daily_reports',
+    SHIFTS: 'attendance_shifts'
 };
 
 /**
@@ -612,10 +613,196 @@ class ReportManager {
     }
 }
 
+/**
+ * 班次管理类
+ * 负责自定义班次的管理和操作
+ */
+class ShiftManager {
+    /**
+     * 获取默认班次
+     * @returns {Array} 默认班次数组
+     */
+    static getDefaultShifts() {
+        return [
+            {
+                id: 'morning',
+                name: '早班',
+                startTime: '08:00',
+                endTime: '17:00',
+                description: '08:00-17:00',
+                isDefault: true,
+                createdAt: new Date().toISOString()
+            },
+            {
+                id: 'midday',
+                name: '中班',
+                startTime: '09:00',
+                endTime: '18:00',
+                description: '09:00-18:00',
+                isDefault: true,
+                createdAt: new Date().toISOString()
+            },
+            {
+                id: 'afternoon',
+                name: '晚班',
+                startTime: '14:00',
+                endTime: '23:00',
+                description: '14:00-23:00',
+                isDefault: true,
+                createdAt: new Date().toISOString()
+            },
+            {
+                id: 'night',
+                name: '夜班',
+                startTime: '22:00',
+                endTime: '07:00',
+                description: '22:00-07:00 (次日)',
+                isDefault: true,
+                createdAt: new Date().toISOString()
+            }
+        ];
+    }
+
+    /**
+     * 获取所有班次（包括默认班次和自定义班次）
+     * @returns {Array} 班次数组
+     */
+    static getAllShifts() {
+        const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
+        const defaultShifts = this.getDefaultShifts();
+        
+        return [...defaultShifts, ...customShifts];
+    }
+
+    /**
+     * 获取所有可选择的班次（不包含已删除的）
+     * @returns {Array} 班次数组
+     */
+    static getAvailableShifts() {
+        const allShifts = this.getAllShifts();
+        return allShifts.filter(s => !s.isDeleted);
+    }
+
+    /**
+     * 根据ID获取班次
+     * @param {string} id - 班次ID
+     * @returns {Object|null} 班次对象或null
+     */
+    static getShiftById(id) {
+        const shifts = this.getAllShifts();
+        return shifts.find(s => s.id === id) || null;
+    }
+
+    /**
+     * 保存自定义班次
+     * @param {Object} shift - 班次对象
+     * @returns {Object} 保存后的班次对象
+     */
+    static saveShift(shift) {
+        const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
+        
+        if (shift.id && !shift.id.startsWith('custom_')) {
+            UIUtils.showToast('默认班次不可修改', 'error');
+            return null;
+        }
+
+        if (shift.id) {
+            const existingIndex = customShifts.findIndex(s => s.id === shift.id);
+            if (existingIndex >= 0) {
+                customShifts[existingIndex] = { ...customShifts[existingIndex], ...shift };
+            } else {
+                customShifts.push(shift);
+            }
+        } else {
+            shift.id = this.generateId();
+            shift.isDefault = false;
+            shift.isDeleted = false;
+            shift.createdAt = new Date().toISOString();
+            customShifts.push(shift);
+        }
+
+        shift.description = `${shift.startTime}-${shift.endTime}`;
+        StorageManager.set(STORAGE_KEYS.SHIFTS, customShifts);
+        
+        return shift;
+    }
+
+    /**
+     * 删除班次（软删除）
+     * @param {string} id - 班次ID
+     * @returns {boolean} 是否删除成功
+     */
+    static deleteShift(id) {
+        const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
+        const shiftIndex = customShifts.findIndex(s => s.id === id);
+        
+        if (shiftIndex < 0) {
+            const defaultShifts = this.getDefaultShifts();
+            const isDefault = defaultShifts.some(s => s.id === id);
+            if (isDefault) {
+                UIUtils.showToast('默认班次不可删除', 'error');
+                return false;
+            }
+            return false;
+        }
+
+        customShifts[shiftIndex].isDeleted = true;
+        customShifts[shiftIndex].deletedAt = new Date().toISOString();
+        
+        StorageManager.set(STORAGE_KEYS.SHIFTS, customShifts);
+        return true;
+    }
+
+    /**
+     * 生成唯一ID
+     * @returns {string} 唯一ID字符串
+     */
+    static generateId() {
+        return 'custom_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    /**
+     * 获取班次信息（兼容旧的SHIFT_TYPES）
+     * @param {string} shiftType - 班次类型
+     * @param {string} customStartTime - 自定义开始时间（旧版兼容）
+     * @param {string} customEndTime - 自定义结束时间（旧版兼容）
+     * @returns {Object} 班次信息对象
+     */
+    static getShiftInfo(shiftType, customStartTime = null, customEndTime = null) {
+        const shift = this.getShiftById(shiftType);
+        
+        if (shift) {
+            return {
+                name: shift.name,
+                startTime: shift.startTime,
+                endTime: shift.endTime,
+                description: shift.description
+            };
+        }
+
+        if (shiftType === 'custom' && customStartTime && customEndTime) {
+            return {
+                name: '自定义',
+                startTime: customStartTime,
+                endTime: customEndTime,
+                description: `${customStartTime}-${customEndTime}`
+            };
+        }
+
+        return {
+            name: '未知班次',
+            startTime: '00:00',
+            endTime: '00:00',
+            description: '未知'
+        };
+    }
+}
+
 // 导出模块（供其他JS文件使用）
 window.StorageManager = StorageManager;
 window.ScheduleManager = ScheduleManager;
 window.PunchManager = PunchManager;
 window.ReportManager = ReportManager;
+window.ShiftManager = ShiftManager;
 window.SHIFT_TYPES = SHIFT_TYPES;
 window.STORAGE_KEYS = STORAGE_KEYS;

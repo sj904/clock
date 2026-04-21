@@ -244,17 +244,17 @@ class PunchModule {
      * @returns {Object} 显示信息对象
      */
     getShiftDisplayInfo(schedule) {
-        if (schedule.shiftType === 'custom') {
+        if (schedule.shiftName) {
             return {
-                name: '自定义班次',
+                name: schedule.shiftName,
                 description: `${schedule.startTime} - ${schedule.endTime}`
             };
         }
         
-        const shift = SHIFT_TYPES[schedule.shiftType];
-        return shift ? {
-            name: shift.name,
-            description: shift.description
+        const shiftInfo = ShiftManager.getShiftInfo(schedule.shiftType);
+        return shiftInfo ? {
+            name: shiftInfo.name,
+            description: shiftInfo.description
         } : {
             name: '未知班次',
             description: `${schedule.startTime} - ${schedule.endTime}`

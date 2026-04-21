@@ -1,11 +1,12 @@
 /**
  * 排班表功能模块
- * 负责排班的增删改查和界面展示
+ * 负责排班的增删改查和界面展示（月视图列表样式）
  */
 
 class ScheduleModule {
     constructor() {
         this.currentEditSchedule = null;
+        this.currentMonth = null;
         this.init();
     }
 
@@ -15,7 +16,8 @@ class ScheduleModule {
     init() {
         this.bindEvents();
         this.initDefaultValues();
-        this.renderTodaySchedule();
+        this.refreshShiftOptions();
+        this.renderCurrentMonthSchedule();
     }
 
     /**
@@ -23,10 +25,9 @@ class ScheduleModule {
      */
     bindEvents() {
         const addScheduleBtn = document.getElementById('addScheduleBtn');
-        const viewScheduleBtn = document.getElementById('viewScheduleBtn');
-        const viewWeeklyBtn = document.getElementById('viewWeeklyBtn');
+        const viewMonthlyScheduleBtn = document.getElementById('viewMonthlyScheduleBtn');
+        const viewCurrentMonthBtn = document.getElementById('viewCurrentMonthBtn');
         const scheduleForm = document.getElementById('scheduleForm');
-        const shiftType = document.getElementById('shiftType');
         const modalCloseButtons = document.querySelectorAll('#scheduleModal .modal-close');
         const scheduleModal = document.getElementById('scheduleModal');
 
@@ -34,20 +35,16 @@ class ScheduleModule {
             addScheduleBtn.addEventListener('click', () => this.openAddScheduleModal());
         }
 
-        if (viewScheduleBtn) {
-            viewScheduleBtn.addEventListener('click', () => this.viewSelectedDateSchedule());
+        if (viewMonthlyScheduleBtn) {
+            viewMonthlyScheduleBtn.addEventListener('click', () => this.viewSelectedMonthSchedule());
         }
 
-        if (viewWeeklyBtn) {
-            viewWeeklyBtn.addEventListener('click', () => this.viewWeeklySchedule());
+        if (viewCurrentMonthBtn) {
+            viewCurrentMonthBtn.addEventListener('click', () => this.renderCurrentMonthSchedule());
         }
 
         if (scheduleForm) {
             scheduleForm.addEventListener('submit', (e) => this.handleFormSubmit(e));
-        }
-
-        if (shiftType) {
-            shiftType.addEventListener('change', (e) => this.handleShiftTypeChange(e));
         }
 
         if (modalCloseButtons) {
@@ -70,9 +67,30 @@ class ScheduleModule {
      */
     initDefaultValues() {
         const today = DateUtils.getToday();
-        UIUtils.setInputValue('scheduleDate', today);
+        const [year, month] = today.split('-');
+        const currentMonth = `${year}-${month}`;
+        
+        UIUtils.setInputValue('scheduleMonth', currentMonth);
         UIUtils.setInputValue('reportDate', today);
         UIUtils.setInputValue('modalDate', today);
+        this.currentMonth = currentMonth;
+    }
+
+    /**
+     * 刷新班次下拉选项
+     */
+    refreshShiftOptions() {
+        const shiftSelect = document.getElementById('shiftType');
+        if (!shiftSelect) return;
+
+        const shifts = ShiftManager.getAvailableShifts();
+        
+        let html = '<option value="">请选择班次</option>';
+        shifts.forEach(shift => {
+            html += `<option value="${shift.id}">${shift.name} (${shift.startTime}-${shift.endTime})</option>`;
+        });
+
+        shiftSelect.innerHTML = html;
     }
 
     /**
@@ -82,11 +100,9 @@ class ScheduleModule {
         this.currentEditSchedule = null;
         UIUtils.setText('modalTitle', '添加排班');
         UIUtils.setInputValue('modalDate', DateUtils.getToday());
-        UIUtils.setInputValue('shiftType', 'morning');
+        UIUtils.setInputValue('shiftType', '');
         UIUtils.setInputValue('scheduleNote', '');
-        UIUtils.setInputValue('customStartTime', '');
-        UIUtils.setInputValue('customEndTime', '');
-        UIUtils.setVisible('customShiftGroup', false);
+        this.refreshShiftOptions();
         UIUtils.showModal('scheduleModal');
     }
 
@@ -100,15 +116,7 @@ class ScheduleModule {
         UIUtils.setInputValue('modalDate', schedule.date);
         UIUtils.setInputValue('shiftType', schedule.shiftType);
         UIUtils.setInputValue('scheduleNote', schedule.note || '');
-
-        if (schedule.shiftType === 'custom') {
-            UIUtils.setInputValue('customStartTime', schedule.startTime);
-            UIUtils.setInputValue('customEndTime', schedule.endTime);
-            UIUtils.setVisible('customShiftGroup', true);
-        } else {
-            UIUtils.setVisible('customShiftGroup', false);
-        }
-
+        this.refreshShiftOptions();
         UIUtils.showModal('scheduleModal');
     }
 
@@ -118,19 +126,6 @@ class ScheduleModule {
     closeModal() {
         UIUtils.hideModal('scheduleModal');
         this.currentEditSchedule = null;
-    }
-
-    /**
-     * 处理班次类型变更
-     * @param {Event} e - 事件对象
-     */
-    handleShiftTypeChange(e) {
-        const shiftType = e.target.value;
-        const customShiftGroup = document.getElementById('customShiftGroup');
-        
-        if (customShiftGroup) {
-            customShiftGroup.style.display = shiftType === 'custom' ? 'block' : 'none';
-        }
     }
 
     /**
@@ -149,27 +144,24 @@ class ScheduleModule {
             return;
         }
 
-        let startTime, endTime;
+        if (!shiftType) {
+            UIUtils.showToast('请选择班次', 'error');
+            return;
+        }
+
+        const shiftInfo = ShiftManager.getShiftInfo(shiftType);
         
-        if (shiftType === 'custom') {
-            startTime = UIUtils.getInputValue('customStartTime');
-            endTime = UIUtils.getInputValue('customEndTime');
-            
-            if (!startTime || !endTime) {
-                UIUtils.showToast('请填写自定义时间', 'error');
-                return;
-            }
-        } else {
-            const shiftInfo = SHIFT_TYPES[shiftType];
-            startTime = shiftInfo.startTime;
-            endTime = shiftInfo.endTime;
+        if (!shiftInfo || !shiftInfo.startTime || !shiftInfo.endTime) {
+            UIUtils.showToast('班次信息无效', 'error');
+            return;
         }
 
         const schedule = {
             date: date,
             shiftType: shiftType,
-            startTime: startTime,
-            endTime: endTime,
+            startTime: shiftInfo.startTime,
+            endTime: shiftInfo.endTime,
+            shiftName: shiftInfo.name,
             note: note || null,
             updatedAt: new Date().toISOString()
         };
@@ -191,61 +183,52 @@ class ScheduleModule {
     }
 
     /**
-     * 查看指定日期的排班
+     * 查看选择月份的排班
      */
-    viewSelectedDateSchedule() {
-        const date = UIUtils.getInputValue('scheduleDate');
+    viewSelectedMonthSchedule() {
+        const month = UIUtils.getInputValue('scheduleMonth');
         
-        if (!date) {
-            UIUtils.showToast('请选择日期', 'warning');
+        if (!month) {
+            UIUtils.showToast('请选择月份', 'warning');
             return;
         }
 
-        const schedule = ScheduleManager.getScheduleByDate(date);
-        const dateObj = new Date(date);
-        const dayOfWeek = DateUtils.getDayOfWeek(dateObj);
-        
-        UIUtils.setText('scheduleTitle', `${date} ${dayOfWeek} 排班`);
-
-        if (schedule) {
-            this.renderScheduleList([schedule]);
-        } else {
-            this.renderEmptyList('该日期暂无排班');
-        }
+        this.currentMonth = month;
+        this.renderMonthSchedule(month);
     }
 
     /**
-     * 查看本周排班
+     * 渲染本月排班
      */
-    viewWeeklySchedule() {
-        const weekStart = DateUtils.getWeekStart();
-        const weekEnd = DateUtils.getWeekEnd();
+    renderCurrentMonthSchedule() {
+        const today = DateUtils.getToday();
+        const [year, month] = today.split('-');
+        const currentMonth = `${year}-${month}`;
         
-        const schedules = ScheduleManager.getSchedulesByDateRange(weekStart, weekEnd);
+        UIUtils.setInputValue('scheduleMonth', currentMonth);
+        this.currentMonth = currentMonth;
+        this.renderMonthSchedule(currentMonth);
+    }
+
+    /**
+     * 渲染指定月份的排班
+     * @param {string} month - 月份 (YYYY-MM)
+     */
+    renderMonthSchedule(month) {
+        const [year, monthNum] = month.split('-').map(Number);
+        const startDate = `${year}-${String(monthNum).padStart(2, '0')}-01`;
         
-        UIUtils.setText('scheduleTitle', `本周排班 (${weekStart} ~ ${weekEnd})`);
+        const lastDay = new Date(year, monthNum, 0).getDate();
+        const endDate = `${year}-${String(monthNum).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        
+        UIUtils.setText('scheduleTitle', `${year}年${monthNum}月排班 (${startDate} ~ ${endDate})`);
+
+        const schedules = ScheduleManager.getSchedulesByDateRange(startDate, endDate);
 
         if (schedules.length > 0) {
             this.renderScheduleList(schedules);
         } else {
-            this.renderEmptyList('本周暂无排班');
-        }
-    }
-
-    /**
-     * 渲染今日排班
-     */
-    renderTodaySchedule() {
-        const today = DateUtils.getToday();
-        const schedule = ScheduleManager.getScheduleByDate(today);
-        const dayOfWeek = DateUtils.getDayOfWeek();
-        
-        UIUtils.setText('scheduleTitle', `今日排班 (${today} ${dayOfWeek})`);
-
-        if (schedule) {
-            this.renderScheduleList([schedule]);
-        } else {
-            this.renderEmptyList('今日暂无排班');
+            this.renderEmptyList('本月暂无排班记录');
         }
     }
 
@@ -253,11 +236,15 @@ class ScheduleModule {
      * 刷新当前视图
      */
     refreshCurrentView() {
-        this.renderTodaySchedule();
+        if (this.currentMonth) {
+            this.renderMonthSchedule(this.currentMonth);
+        } else {
+            this.renderCurrentMonthSchedule();
+        }
     }
 
     /**
-     * 渲染排班列表
+     * 渲染排班列表（月视图列表样式）
      * @param {Array} schedules - 排班数组
      */
     renderScheduleList(schedules) {
@@ -270,39 +257,97 @@ class ScheduleModule {
             return;
         }
 
+        schedules.sort((a, b) => a.date.localeCompare(b.date));
+
+        const groupedSchedules = this.groupByWeek(schedules);
+
         let html = '';
-        schedules.forEach(schedule => {
-            const shiftInfo = this.getShiftDisplayInfo(schedule);
-            const isToday = DateUtils.isToday(schedule.date);
-            const dayOfWeek = DateUtils.getDayOfWeekShort(schedule.date);
-            
+        
+        for (const [weekRange, weekSchedules] of Object.entries(groupedSchedules)) {
             html += `
-                <div class="schedule-item ${isToday ? 'schedule-item-today' : ''}" data-date="${schedule.date}">
-                    <div class="schedule-info">
-                        <div class="schedule-date">
-                            ${schedule.date} 
-                            <span class="schedule-day">${dayOfWeek}</span>
-                            ${isToday ? '<span class="today-badge">今天</span>' : ''}
-                        </div>
-                        <div class="schedule-shift">${shiftInfo.name}</div>
-                        <div class="schedule-time">${shiftInfo.description}</div>
-                        ${schedule.note ? `<div class="schedule-note">备注：${schedule.note}</div>` : ''}
+                <div class="week-group">
+                    <div class="week-header">
+                        <span class="week-range">${weekRange}</span>
+                        <span class="week-count">${weekSchedules.length} 个排班</span>
                     </div>
-                    <div class="schedule-actions">
-                        <button class="btn btn-small btn-secondary" 
-                                onclick="scheduleModule.openEditScheduleModal(${JSON.stringify(schedule).replace(/"/g, '&quot;')})">
-                            编辑
-                        </button>
-                        <button class="btn btn-small btn-danger" 
-                                onclick="scheduleModule.deleteSchedule('${schedule.date}')">
-                            删除
-                        </button>
+                    <div class="week-schedules">
+            `;
+
+            weekSchedules.forEach(schedule => {
+                const shiftInfo = this.getShiftDisplayInfo(schedule);
+                const isToday = DateUtils.isToday(schedule.date);
+                const dayOfWeek = DateUtils.getDayOfWeekShort(schedule.date);
+                
+                html += `
+                    <div class="schedule-item ${isToday ? 'schedule-item-today' : ''}" data-date="${schedule.date}">
+                        <div class="schedule-date-section">
+                            <div class="schedule-day-number">${schedule.date.split('-')[2]}</div>
+                            <div class="schedule-day-name">${dayOfWeek}</div>
+                            ${isToday ? '<div class="today-indicator">今天</div>' : ''}
+                        </div>
+                        <div class="schedule-info-section">
+                            <div class="schedule-shift-name">${shiftInfo.name}</div>
+                            <div class="schedule-shift-time">${shiftInfo.description}</div>
+                            ${schedule.note ? `<div class="schedule-note">备注：${schedule.note}</div>` : ''}
+                        </div>
+                        <div class="schedule-actions-section">
+                            <button class="btn btn-small btn-secondary" 
+                                    onclick="scheduleModule.openEditScheduleModal(${this.escapeJsonForHtml(schedule)})">
+                                编辑
+                            </button>
+                            <button class="btn btn-small btn-danger" 
+                                    onclick="scheduleModule.deleteSchedule('${schedule.date}')">
+                                删除
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `
                     </div>
                 </div>
             `;
-        });
+        }
 
         scheduleList.innerHTML = html;
+    }
+
+    /**
+     * 按周分组排班
+     * @param {Array} schedules - 排班数组
+     * @returns {Object} 按周分组的排班
+     */
+    groupByWeek(schedules) {
+        const groups = {};
+        
+        schedules.forEach(schedule => {
+            const date = new Date(schedule.date);
+            const weekStart = new Date(date);
+            weekStart.setDate(date.getDate() - date.getDay() + (date.getDay() === 0 ? -6 : 1));
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekStart.getDate() + 6);
+            
+            const weekStartStr = DateUtils.format(weekStart);
+            const weekEndStr = DateUtils.format(weekEnd);
+            const weekKey = `${weekStartStr} ~ ${weekEndStr}`;
+            
+            if (!groups[weekKey]) {
+                groups[weekKey] = [];
+            }
+            groups[weekKey].push(schedule);
+        });
+
+        return groups;
+    }
+
+    /**
+     * 转义JSON用于HTML属性
+     * @param {Object} obj - 对象
+     * @returns {string} 转义后的字符串
+     */
+    escapeJsonForHtml(obj) {
+        return JSON.stringify(obj).replace(/"/g, '&quot;');
     }
 
     /**
@@ -323,17 +368,17 @@ class ScheduleModule {
      * @returns {Object} 显示信息对象
      */
     getShiftDisplayInfo(schedule) {
-        if (schedule.shiftType === 'custom') {
+        if (schedule.shiftName) {
             return {
-                name: '自定义班次',
+                name: schedule.shiftName,
                 description: `${schedule.startTime} - ${schedule.endTime}`
             };
         }
-        
-        const shift = SHIFT_TYPES[schedule.shiftType];
-        return shift ? {
-            name: shift.name,
-            description: shift.description
+
+        const shiftInfo = ShiftManager.getShiftInfo(schedule.shiftType);
+        return shiftInfo ? {
+            name: shiftInfo.name,
+            description: shiftInfo.description
         } : {
             name: '未知班次',
             description: `${schedule.startTime} - ${schedule.endTime}`
