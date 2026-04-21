@@ -1,0 +1,621 @@
+/**
+ * 数据模型和本地存储管理模块
+ * 负责所有数据的增删改查操作，使用 localStorage 进行持久化存储
+ */
+
+// 存储键名常量
+const STORAGE_KEYS = {
+    SCHEDULES: 'attendance_schedules',
+    PUNCHES: 'attendance_punches',
+    DAILY_REPORTS: 'attendance_daily_reports'
+};
+
+/**
+ * 班次类型定义
+ * 包含预定义的班次时间和显示名称
+ */
+const SHIFT_TYPES = {
+    morning: {
+        name: '早班',
+        startTime: '08:00',
+        endTime: '17:00',
+        description: '08:00-17:00'
+    },
+    midday: {
+        name: '中班',
+        startTime: '09:00',
+        endTime: '18:00',
+        description: '09:00-18:00'
+    },
+    afternoon: {
+        name: '晚班',
+        startTime: '14:00',
+        endTime: '23:00',
+        description: '14:00-23:00'
+    },
+    night: {
+        name: '夜班',
+        startTime: '22:00',
+        endTime: '07:00',
+        description: '22:00-07:00 (次日)'
+    },
+    custom: {
+        name: '自定义',
+        startTime: null,
+        endTime: null,
+        description: '自定义时间'
+    }
+};
+
+/**
+ * 存储管理类
+ * 提供通用的 localStorage 操作方法
+ */
+class StorageManager {
+    /**
+     * 获取指定键的数据
+     * @param {string} key - 存储键名
+     * @param {*} defaultValue - 不存在时的默认值
+     * @returns {*} 存储的数据或默认值
+     */
+    static get(key, defaultValue = []) {
+        try {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : defaultValue;
+        } catch (error) {
+            console.error(`读取存储数据失败 [${key}]:`, error);
+            return defaultValue;
+        }
+    }
+
+    /**
+     * 保存数据到指定键
+     * @param {string} key - 存储键名
+     * @param {*} data - 要保存的数据
+     * @returns {boolean} 是否保存成功
+     */
+    static set(key, data) {
+        try {
+            localStorage.setItem(key, JSON.stringify(data));
+            return true;
+        } catch (error) {
+            console.error(`保存数据失败 [${key}]:`, error);
+            return false;
+        }
+    }
+
+    /**
+     * 删除指定键的数据
+     * @param {string} key - 存储键名
+     */
+    static remove(key) {
+        try {
+            localStorage.removeItem(key);
+        } catch (error) {
+            console.error(`删除数据失败 [${key}]:`, error);
+        }
+    }
+
+    /**
+     * 清空所有考勤相关数据
+     */
+    static clearAll() {
+        Object.values(STORAGE_KEYS).forEach(key => this.remove(key));
+    }
+}
+
+/**
+ * 排班管理类
+ * 负责排班数据的管理和操作
+ */
+class ScheduleManager {
+    /**
+     * 获取所有排班数据
+     * @returns {Array} 排班数据数组
+     */
+    static getAllSchedules() {
+        return StorageManager.get(STORAGE_KEYS.SCHEDULES, []);
+    }
+
+    /**
+     * 根据日期获取排班
+     * @param {string} date - 日期字符串 (YYYY-MM-DD)
+     * @returns {Object|null} 排班对象或null
+     */
+    static getScheduleByDate(date) {
+        const schedules = this.getAllSchedules();
+        return schedules.find(s => s.date === date) || null;
+    }
+
+    /**
+     * 获取日期范围内的排班
+     * @param {string} startDate - 开始日期
+     * @param {string} endDate - 结束日期
+     * @returns {Array} 排班数据数组
+     */
+    static getSchedulesByDateRange(startDate, endDate) {
+        const schedules = this.getAllSchedules();
+        return schedules.filter(s => s.date >= startDate && s.date <= endDate)
+                         .sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    /**
+     * 保存排班（新增或更新）
+     * @param {Object} schedule - 排班对象
+     * @returns {Object} 保存后的排班对象
+     */
+    static saveSchedule(schedule) {
+        const schedules = this.getAllSchedules();
+        const existingIndex = schedules.findIndex(s => s.date === schedule.date);
+        
+        if (existingIndex >= 0) {
+            schedules[existingIndex] = { ...schedules[existingIndex], ...schedule };
+        } else {
+            schedule.id = this.generateId();
+            schedule.createdAt = new Date().toISOString();
+            schedules.push(schedule);
+        }
+        
+        StorageManager.set(STORAGE_KEYS.SCHEDULES, schedules);
+        return schedule;
+    }
+
+    /**
+     * 删除指定日期的排班
+     * @param {string} date - 日期字符串
+     * @returns {boolean} 是否删除成功
+     */
+    static deleteScheduleByDate(date) {
+        const schedules = this.getAllSchedules();
+        const newSchedules = schedules.filter(s => s.date !== date);
+        
+        if (newSchedules.length === schedules.length) {
+            return false;
+        }
+        
+        StorageManager.set(STORAGE_KEYS.SCHEDULES, newSchedules);
+        return true;
+    }
+
+    /**
+     * 根据ID删除排班
+     * @param {string} id - 排班ID
+     * @returns {boolean} 是否删除成功
+     */
+    static deleteScheduleById(id) {
+        const schedules = this.getAllSchedules();
+        const newSchedules = schedules.filter(s => s.id !== id);
+        
+        if (newSchedules.length === schedules.length) {
+            return false;
+        }
+        
+        StorageManager.set(STORAGE_KEYS.SCHEDULES, newSchedules);
+        return true;
+    }
+
+    /**
+     * 生成唯一ID
+     * @returns {string} 唯一ID字符串
+     */
+    static generateId() {
+        return 'schedule_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    /**
+     * 根据班次类型获取班次信息
+     * @param {string} shiftType - 班次类型
+     * @param {string} customStartTime - 自定义开始时间
+     * @param {string} customEndTime - 自定义结束时间
+     * @returns {Object} 班次信息对象
+     */
+    static getShiftInfo(shiftType, customStartTime = null, customEndTime = null) {
+        const shift = SHIFT_TYPES[shiftType] || SHIFT_TYPES.custom;
+        
+        if (shiftType === 'custom') {
+            return {
+                name: shift.name,
+                startTime: customStartTime,
+                endTime: customEndTime,
+                description: `${customStartTime}-${customEndTime}`
+            };
+        }
+        
+        return { ...shift };
+    }
+}
+
+/**
+ * 打卡记录管理类
+ * 负责打卡记录的管理和操作
+ */
+class PunchManager {
+    /**
+     * 获取所有打卡记录
+     * @returns {Array} 打卡记录数组
+     */
+    static getAllPunches() {
+        return StorageManager.get(STORAGE_KEYS.PUNCHES, []);
+    }
+
+    /**
+     * 获取指定日期的打卡记录
+     * @param {string} date - 日期字符串 (YYYY-MM-DD)
+     * @returns {Array} 打卡记录数组
+     */
+    static getPunchesByDate(date) {
+        const punches = this.getAllPunches();
+        return punches.filter(p => p.date === date)
+                      .sort((a, b) => a.time.localeCompare(b.time));
+    }
+
+    /**
+     * 获取日期范围内的打卡记录
+     * @param {string} startDate - 开始日期
+     * @param {string} endDate - 结束日期
+     * @returns {Array} 打卡记录数组
+     */
+    static getPunchesByDateRange(startDate, endDate) {
+        const punches = this.getAllPunches();
+        return punches.filter(p => p.date >= startDate && p.date <= endDate)
+                      .sort((a, b) => {
+                          const dateCompare = a.date.localeCompare(b.date);
+                          if (dateCompare !== 0) return dateCompare;
+                          return a.time.localeCompare(b.time);
+                      });
+    }
+
+    /**
+     * 添加打卡记录
+     * @param {string} type - 打卡类型 ('punchIn' 或 'punchOut')
+     * @param {Object} schedule - 当日排班信息
+     * @returns {Object} 打卡记录对象
+     */
+    static addPunch(type, schedule = null) {
+        const now = new Date();
+        const date = now.toISOString().split('T')[0];
+        const time = now.toTimeString().slice(0, 5);
+        
+        const punch = {
+            id: this.generateId(),
+            date: date,
+            time: time,
+            type: type,
+            timestamp: now.getTime(),
+            schedule: schedule ? {
+                shiftType: schedule.shiftType,
+                startTime: schedule.startTime,
+                endTime: schedule.endTime
+            } : null
+        };
+
+        if (schedule) {
+            punch.status = this.calculatePunchStatus(type, time, schedule);
+        }
+
+        const punches = this.getAllPunches();
+        punches.push(punch);
+        StorageManager.set(STORAGE_KEYS.PUNCHES, punches);
+
+        return punch;
+    }
+
+    /**
+     * 计算打卡状态（迟到/早退/正常）
+     * @param {string} type - 打卡类型
+     * @param {string} punchTime - 打卡时间
+     * @param {Object} schedule - 排班信息
+     * @returns {string} 状态类型
+     */
+    static calculatePunchStatus(type, punchTime, schedule) {
+        if (!schedule || !schedule.startTime || !schedule.endTime) {
+            return 'normal';
+        }
+
+        const punchMinutes = this.timeToMinutes(punchTime);
+        const startMinutes = this.timeToMinutes(schedule.startTime);
+        const endMinutes = this.timeToMinutes(schedule.endTime);
+
+        if (type === 'punchIn') {
+            if (punchMinutes > startMinutes + 15) {
+                return 'late';
+            }
+            return 'normal';
+        } else if (type === 'punchOut') {
+            if (punchMinutes < endMinutes) {
+                return 'early';
+            }
+            return 'normal';
+        }
+
+        return 'normal';
+    }
+
+    /**
+     * 将时间字符串转换为分钟数
+     * @param {string} time - 时间字符串 (HH:MM)
+     * @returns {number} 分钟数
+     */
+    static timeToMinutes(time) {
+        if (!time) return 0;
+        const [hours, minutes] = time.split(':').map(Number);
+        return hours * 60 + minutes;
+    }
+
+    /**
+     * 删除指定ID的打卡记录
+     * @param {string} id - 打卡记录ID
+     * @returns {boolean} 是否删除成功
+     */
+    static deletePunchById(id) {
+        const punches = this.getAllPunches();
+        const newPunches = punches.filter(p => p.id !== id);
+        
+        if (newPunches.length === punches.length) {
+            return false;
+        }
+        
+        StorageManager.set(STORAGE_KEYS.PUNCHES, newPunches);
+        return true;
+    }
+
+    /**
+     * 生成唯一ID
+     * @returns {string} 唯一ID字符串
+     */
+    static generateId() {
+        return 'punch_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    /**
+     * 检查今日是否已打过指定类型的卡
+     * @param {string} type - 打卡类型
+     * @returns {boolean} 是否已打卡
+     */
+    static hasTodayPunch(type) {
+        const today = new Date().toISOString().split('T')[0];
+        const todayPunches = this.getPunchesByDate(today);
+        return todayPunches.some(p => p.type === type);
+    }
+
+    /**
+     * 获取今日指定类型的打卡记录
+     * @param {string} type - 打卡类型
+     * @returns {Object|null} 打卡记录或null
+     */
+    static getTodayPunch(type) {
+        const today = new Date().toISOString().split('T')[0];
+        const todayPunches = this.getPunchesByDate(today);
+        return todayPunches.find(p => p.type === type) || null;
+    }
+}
+
+/**
+ * 日报管理类
+ * 负责考勤日报的生成和管理
+ */
+class ReportManager {
+    /**
+     * 获取所有日报数据
+     * @returns {Array} 日报数据数组
+     */
+    static getAllReports() {
+        return StorageManager.get(STORAGE_KEYS.DAILY_REPORTS, []);
+    }
+
+    /**
+     * 获取指定日期的日报
+     * @param {string} date - 日期字符串
+     * @returns {Object|null} 日报对象或null
+     */
+    static getReportByDate(date) {
+        const reports = this.getAllReports();
+        return reports.find(r => r.date === date) || null;
+    }
+
+    /**
+     * 获取日期范围内的日报
+     * @param {string} startDate - 开始日期
+     * @param {string} endDate - 结束日期
+     * @returns {Array} 日报数据数组
+     */
+    static getReportsByDateRange(startDate, endDate) {
+        const reports = this.getAllReports();
+        return reports.filter(r => r.date >= startDate && r.date <= endDate)
+                      .sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    /**
+     * 生成指定日期的日报
+     * @param {string} date - 日期字符串
+     * @returns {Object} 日报对象
+     */
+    static generateDailyReport(date) {
+        const schedule = ScheduleManager.getScheduleByDate(date);
+        const punches = PunchManager.getPunchesByDate(date);
+        
+        const report = {
+            id: this.generateId(),
+            date: date,
+            schedule: schedule,
+            punches: punches,
+            status: this.calculateDailyStatus(schedule, punches),
+            punchIn: null,
+            punchOut: null,
+            isLate: false,
+            isEarly: false,
+            isAbsent: false,
+            workHours: 0,
+            createdAt: new Date().toISOString()
+        };
+
+        const punchIn = punches.find(p => p.type === 'punchIn');
+        const punchOut = punches.find(p => p.type === 'punchOut');
+
+        if (punchIn) {
+            report.punchIn = punchIn;
+            if (punchIn.status === 'late') {
+                report.isLate = true;
+            }
+        }
+
+        if (punchOut) {
+            report.punchOut = punchOut;
+            if (punchOut.status === 'early') {
+                report.isEarly = true;
+            }
+        }
+
+        if (schedule) {
+            if (!punchIn || !punchOut) {
+                report.isAbsent = true;
+            }
+
+            if (punchIn && punchOut) {
+                report.workHours = this.calculateWorkHours(punchIn.time, punchOut.time);
+            }
+        }
+
+        this.saveReport(report);
+        return report;
+    }
+
+    /**
+     * 计算每日考勤状态
+     * @param {Object} schedule - 排班信息
+     * @param {Array} punches - 打卡记录
+     * @returns {string} 状态类型
+     */
+    static calculateDailyStatus(schedule, punches) {
+        if (!schedule) {
+            return 'no_schedule';
+        }
+
+        const punchIn = punches.find(p => p.type === 'punchIn');
+        const punchOut = punches.find(p => p.type === 'punchOut');
+
+        if (!punchIn || !punchOut) {
+            return 'absent';
+        }
+
+        let status = 'normal';
+
+        if (punchIn.status === 'late') {
+            status = 'late';
+        }
+
+        if (punchOut.status === 'early') {
+            status = status === 'late' ? 'late_early' : 'early';
+        }
+
+        return status;
+    }
+
+    /**
+     * 计算工作时长（小时）
+     * @param {string} startTime - 开始时间
+     * @param {string} endTime - 结束时间
+     * @returns {number} 工作小时数
+     */
+    static calculateWorkHours(startTime, endTime) {
+        if (!startTime || !endTime) return 0;
+        
+        const startMinutes = PunchManager.timeToMinutes(startTime);
+        const endMinutes = PunchManager.timeToMinutes(endTime);
+        
+        let minutes = endMinutes - startMinutes;
+        if (minutes < 0) {
+            minutes += 24 * 60;
+        }
+        
+        return Math.round((minutes / 60) * 100) / 100;
+    }
+
+    /**
+     * 保存日报
+     * @param {Object} report - 日报对象
+     * @returns {Object} 保存后的日报对象
+     */
+    static saveReport(report) {
+        const reports = this.getAllReports();
+        const existingIndex = reports.findIndex(r => r.date === report.date);
+        
+        if (existingIndex >= 0) {
+            reports[existingIndex] = { ...reports[existingIndex], ...report };
+        } else {
+            reports.push(report);
+        }
+        
+        StorageManager.set(STORAGE_KEYS.DAILY_REPORTS, reports);
+        return report;
+    }
+
+    /**
+     * 生成日期范围的统计数据
+     * @param {string} startDate - 开始日期
+     * @param {string} endDate - 结束日期
+     * @returns {Object} 统计数据对象
+     */
+    static generateStatistics(startDate, endDate) {
+        const schedules = ScheduleManager.getSchedulesByDateRange(startDate, endDate);
+        const reports = this.getReportsByDateRange(startDate, endDate);
+
+        const stats = {
+            totalDays: schedules.length,
+            attendedDays: 0,
+            lateCount: 0,
+            earlyLeaveCount: 0,
+            absentDays: 0,
+            totalWorkHours: 0,
+            attendanceRate: 0
+        };
+
+        schedules.forEach(schedule => {
+            const report = reports.find(r => r.date === schedule.date);
+            
+            if (report) {
+                if (report.punchIn && report.punchOut) {
+                    stats.attendedDays++;
+                } else {
+                    stats.absentDays++;
+                }
+
+                if (report.isLate) {
+                    stats.lateCount++;
+                }
+
+                if (report.isEarly) {
+                    stats.earlyLeaveCount++;
+                }
+
+                if (report.workHours) {
+                    stats.totalWorkHours += report.workHours;
+                }
+            } else {
+                stats.absentDays++;
+            }
+        });
+
+        if (stats.totalDays > 0) {
+            stats.attendanceRate = Math.round((stats.attendedDays / stats.totalDays) * 100);
+        }
+
+        return stats;
+    }
+
+    /**
+     * 生成唯一ID
+     * @returns {string} 唯一ID字符串
+     */
+    static generateId() {
+        return 'report_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+}
+
+// 导出模块（供其他JS文件使用）
+window.StorageManager = StorageManager;
+window.ScheduleManager = ScheduleManager;
+window.PunchManager = PunchManager;
+window.ReportManager = ReportManager;
+window.SHIFT_TYPES = SHIFT_TYPES;
+window.STORAGE_KEYS = STORAGE_KEYS;
