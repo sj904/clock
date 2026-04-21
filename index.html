@@ -19,33 +19,31 @@
         </header>
 
         <main>
-            <!-- 班次管理模块 -->
             <section id="shift" class="tab-content">
                 <div class="section-header">
                     <h2>班次管理</h2>
-                    <button id="addShiftBtn" class="btn btn-primary">添加班次</button>
-                </div>
-                
-                <div class="shift-display">
-                    <h3>默认班次</h3>
-                    <div id="defaultShiftList" class="shift-list">
-                        <p class="no-data">加载中...</p>
+                    <div class="header-actions">
+                        <label class="show-inactive-label">
+                            <input type="checkbox" id="showInactiveShifts">
+                            显示已停用班次
+                        </label>
+                        <button id="addShiftBtn" class="btn btn-primary">添加班次</button>
                     </div>
-                    
-                    <h3 style="margin-top: 30px;">自定义班次</h3>
-                    <div id="customShiftList" class="shift-list">
-                        <p class="no-data">暂无自定义班次</p>
+                </div>
+
+                <div class="shift-display">
+                    <div id="shiftList" class="shift-list">
+                        <p class="no-data">加载中...</p>
                     </div>
                 </div>
             </section>
 
-            <!-- 排班表模块 -->
             <section id="schedule" class="tab-content active">
                 <div class="section-header">
                     <h2>排班管理</h2>
                     <button id="addScheduleBtn" class="btn btn-primary">添加排班</button>
                 </div>
-                
+
                 <div class="schedule-controls">
                     <label for="scheduleMonth">选择月份：</label>
                     <input type="month" id="scheduleMonth">
@@ -61,7 +59,6 @@
                 </div>
             </section>
 
-            <!-- 考勤打卡模块 -->
             <section id="punch" class="tab-content">
                 <div class="section-header">
                     <h2>考勤打卡</h2>
@@ -110,7 +107,6 @@
                 </div>
             </section>
 
-            <!-- 考勤日报模块 -->
             <section id="report" class="tab-content">
                 <div class="section-header">
                     <h2>考勤日报</h2>
@@ -164,7 +160,6 @@
         </main>
     </div>
 
-    <!-- 模态框：添加排班 -->
     <div id="scheduleModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -194,7 +189,6 @@
         </div>
     </div>
 
-    <!-- 模态框：添加班次 -->
     <div id="shiftModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -226,7 +220,6 @@
         </div>
     </div>
 
-    <!-- 确认模态框 -->
     <div id="confirmModal" class="modal">
         <div class="modal-content modal-confirm">
             <div class="modal-header">

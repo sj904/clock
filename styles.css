@@ -910,8 +910,30 @@ main {
 
 .shift-list {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    flex-direction: row;
+    gap: 15px;
+    overflow-x: auto;
+    padding-bottom: 15px;
+    scrollbar-width: thin;
+    scrollbar-color: #667eea #e4e7ed;
+}
+
+.shift-list::-webkit-scrollbar {
+    height: 8px;
+}
+
+.shift-list::-webkit-scrollbar-track {
+    background: #e4e7ed;
+    border-radius: 4px;
+}
+
+.shift-list::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 4px;
+}
+
+.shift-list::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, #5a6fd6 0%, #6a4190 100%);
 }
 
 .shift-item {
@@ -919,20 +941,33 @@ main {
     border-radius: 10px;
     padding: 18px 20px;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    flex-direction: column;
+    gap: 12px;
     transition: all 0.3s ease;
     border: 2px solid transparent;
+    min-width: 280px;
+    max-width: 280px;
+    flex-shrink: 0;
 }
 
 .shift-item:hover {
     background-color: #f0f2f5;
     border-color: #667eea;
-    transform: translateX(5px);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
 }
 
 .shift-item.default-shift {
     border-left: 4px solid #909399;
+}
+
+.shift-item-inactive {
+    opacity: 0.6;
+    background-color: #f5f5f5;
+}
+
+.shift-item-inactive:hover {
+    opacity: 0.8;
 }
 
 .shift-info {
@@ -943,16 +978,27 @@ main {
     font-size: 1.15rem;
     font-weight: 600;
     color: #303133;
-    margin-bottom: 5px;
+    margin-bottom: 8px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .default-badge {
     display: inline-block;
     padding: 3px 10px;
     background-color: #909399;
+    color: white;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.inactive-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    background-color: #f56c6c;
     color: white;
     border-radius: 4px;
     font-size: 0.75rem;
@@ -973,7 +1019,9 @@ main {
 
 .shift-actions {
     display: flex;
-    gap: 10px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: auto;
 }
 
 /* 月视图排班表样式 */
@@ -1015,19 +1063,44 @@ main {
 
 .week-schedules {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    flex-direction: row;
+    gap: 15px;
+    overflow-x: auto;
+    padding-bottom: 15px;
+    scrollbar-width: thin;
+    scrollbar-color: #667eea #e4e7ed;
+}
+
+.week-schedules::-webkit-scrollbar {
+    height: 8px;
+}
+
+.week-schedules::-webkit-scrollbar-track {
+    background: #e4e7ed;
+    border-radius: 4px;
+}
+
+.week-schedules::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 4px;
+}
+
+.week-schedules::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, #5a6fd6 0%, #6a4190 100%);
 }
 
 .month-view .schedule-item {
     background-color: white;
     border-radius: 10px;
-    padding: 18px 20px;
+    padding: 15px;
     display: flex;
-    align-items: center;
-    gap: 20px;
+    flex-direction: column;
+    gap: 12px;
     transition: all 0.3s ease;
     border: 1px solid #e4e7ed;
+    min-width: 260px;
+    max-width: 260px;
+    flex-shrink: 0;
 }
 
 .month-view .schedule-item:hover {
@@ -1042,17 +1115,17 @@ main {
 
 .schedule-date-section {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    min-width: 70px;
-    padding: 10px;
+    justify-content: space-between;
+    padding: 8px 12px;
     background-color: #f5f7fa;
-    border-radius: 10px;
+    border-radius: 8px;
     position: relative;
 }
 
 .schedule-day-number {
-    font-size: 1.8rem;
+    font-size: 1.5rem;
     font-weight: 700;
     color: #303133;
     line-height: 1;
@@ -1061,42 +1134,50 @@ main {
 .schedule-day-name {
     font-size: 0.85rem;
     color: #909399;
-    margin-top: 5px;
+    margin-left: 8px;
 }
 
 .today-indicator {
     position: absolute;
-    top: -8px;
-    right: -8px;
+    top: -6px;
+    right: -6px;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: white;
-    font-size: 0.7rem;
-    padding: 3px 8px;
-    border-radius: 10px;
+    font-size: 0.65rem;
+    padding: 2px 6px;
+    border-radius: 8px;
     font-weight: 600;
 }
 
 .schedule-info-section {
-    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
 }
 
 .schedule-shift-name {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     font-weight: 600;
     color: #303133;
 }
 
 .schedule-shift-time {
-    font-size: 1rem;
+    font-size: 0.95rem;
     color: #606266;
+}
+
+.schedule-note {
+    font-size: 0.8rem;
+    color: #909399;
+    font-style: italic;
+    margin-top: 2px;
 }
 
 .schedule-actions-section {
     display: flex;
-    gap: 10px;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: auto;
 }
 
 /* 动画效果 */

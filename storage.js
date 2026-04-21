@@ -1,14 +1,17 @@
 /**
- * 数据模型和本地存储管理模块
- * 负责所有数据的增删改查操作，使用 localStorage 进行持久化存储
+ * 存储管理模块
+ * 包含所有数据模型和本地存储操作
  */
 
-// 存储键名常量
+/**
+ * 存储键名常量
+ */
 const STORAGE_KEYS = {
     SCHEDULES: 'attendance_schedules',
     PUNCHES: 'attendance_punches',
     DAILY_REPORTS: 'attendance_daily_reports',
-    SHIFTS: 'attendance_shifts'
+    SHIFTS: 'attendance_shifts',
+    DEFAULT_SHIFTS_OVERRIDE: 'attendance_default_shifts_override'
 };
 
 /**
@@ -120,7 +123,7 @@ class ScheduleManager {
 
     /**
      * 根据日期获取排班
-     * @param {string} date - 日期字符串 (YYYY-MM-DD)
+     * @param {string} date - 日期字符串(YYYY-MM-DD)
      * @returns {Object|null} 排班对象或null
      */
     static getScheduleByDate(date) {
@@ -156,7 +159,7 @@ class ScheduleManager {
             schedule.createdAt = new Date().toISOString();
             schedules.push(schedule);
         }
-        
+
         StorageManager.set(STORAGE_KEYS.SCHEDULES, schedules);
         return schedule;
     }
@@ -169,11 +172,11 @@ class ScheduleManager {
     static deleteScheduleByDate(date) {
         const schedules = this.getAllSchedules();
         const newSchedules = schedules.filter(s => s.date !== date);
-        
+
         if (newSchedules.length === schedules.length) {
             return false;
         }
-        
+
         StorageManager.set(STORAGE_KEYS.SCHEDULES, newSchedules);
         return true;
     }
@@ -186,11 +189,11 @@ class ScheduleManager {
     static deleteScheduleById(id) {
         const schedules = this.getAllSchedules();
         const newSchedules = schedules.filter(s => s.id !== id);
-        
+
         if (newSchedules.length === schedules.length) {
             return false;
         }
-        
+
         StorageManager.set(STORAGE_KEYS.SCHEDULES, newSchedules);
         return true;
     }
@@ -212,7 +215,7 @@ class ScheduleManager {
      */
     static getShiftInfo(shiftType, customStartTime = null, customEndTime = null) {
         const shift = SHIFT_TYPES[shiftType] || SHIFT_TYPES.custom;
-        
+
         if (shiftType === 'custom') {
             return {
                 name: shift.name,
@@ -221,7 +224,7 @@ class ScheduleManager {
                 description: `${customStartTime}-${customEndTime}`
             };
         }
-        
+
         return { ...shift };
     }
 }
@@ -241,7 +244,7 @@ class PunchManager {
 
     /**
      * 获取指定日期的打卡记录
-     * @param {string} date - 日期字符串 (YYYY-MM-DD)
+     * @param {string} date - 日期字符串(YYYY-MM-DD)
      * @returns {Array} 打卡记录数组
      */
     static getPunchesByDate(date) {
@@ -276,7 +279,7 @@ class PunchManager {
         const now = new Date();
         const date = now.toISOString().split('T')[0];
         const time = now.toTimeString().slice(0, 5);
-        
+
         const punch = {
             id: this.generateId(),
             date: date,
@@ -321,19 +324,17 @@ class PunchManager {
             if (punchMinutes > startMinutes + 15) {
                 return 'late';
             }
-            return 'normal';
         } else if (type === 'punchOut') {
-            if (punchMinutes < endMinutes) {
+            if (punchMinutes < endMinutes - 15) {
                 return 'early';
             }
-            return 'normal';
         }
 
         return 'normal';
     }
 
     /**
-     * 将时间字符串转换为分钟数
+     * 时间转换为分钟数
      * @param {string} time - 时间字符串 (HH:MM)
      * @returns {number} 分钟数
      */
@@ -344,56 +345,17 @@ class PunchManager {
     }
 
     /**
-     * 删除指定ID的打卡记录
-     * @param {string} id - 打卡记录ID
-     * @returns {boolean} 是否删除成功
-     */
-    static deletePunchById(id) {
-        const punches = this.getAllPunches();
-        const newPunches = punches.filter(p => p.id !== id);
-        
-        if (newPunches.length === punches.length) {
-            return false;
-        }
-        
-        StorageManager.set(STORAGE_KEYS.PUNCHES, newPunches);
-        return true;
-    }
-
-    /**
      * 生成唯一ID
      * @returns {string} 唯一ID字符串
      */
     static generateId() {
         return 'punch_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
     }
-
-    /**
-     * 检查今日是否已打过指定类型的卡
-     * @param {string} type - 打卡类型
-     * @returns {boolean} 是否已打卡
-     */
-    static hasTodayPunch(type) {
-        const today = new Date().toISOString().split('T')[0];
-        const todayPunches = this.getPunchesByDate(today);
-        return todayPunches.some(p => p.type === type);
-    }
-
-    /**
-     * 获取今日指定类型的打卡记录
-     * @param {string} type - 打卡类型
-     * @returns {Object|null} 打卡记录或null
-     */
-    static getTodayPunch(type) {
-        const today = new Date().toISOString().split('T')[0];
-        const todayPunches = this.getPunchesByDate(today);
-        return todayPunches.find(p => p.type === type) || null;
-    }
 }
 
 /**
  * 日报管理类
- * 负责考勤日报的生成和管理
+ * 负责考勤日报数据的管理和操作
  */
 class ReportManager {
     /**
@@ -405,8 +367,8 @@ class ReportManager {
     }
 
     /**
-     * 获取指定日期的日报
-     * @param {string} date - 日期字符串
+     * 根据日期获取日报
+     * @param {string} date - 日期字符串(YYYY-MM-DD)
      * @returns {Object|null} 日报对象或null
      */
     static getReportByDate(date) {
@@ -427,67 +389,68 @@ class ReportManager {
     }
 
     /**
-     * 生成指定日期的日报
+     * 生成日报（根据打卡记录）
      * @param {string} date - 日期字符串
      * @returns {Object} 日报对象
      */
-    static generateDailyReport(date) {
+    static generateReport(date) {
         const schedule = ScheduleManager.getScheduleByDate(date);
         const punches = PunchManager.getPunchesByDate(date);
-        
+
         const report = {
             id: this.generateId(),
             date: date,
-            schedule: schedule,
+            schedule: schedule ? {
+                shiftType: schedule.shiftType,
+                startTime: schedule.startTime,
+                endTime: schedule.endTime,
+                shiftName: schedule.shiftName
+            } : null,
             punches: punches,
-            status: this.calculateDailyStatus(schedule, punches),
             punchIn: null,
             punchOut: null,
             isLate: false,
             isEarly: false,
-            isAbsent: false,
             workHours: 0,
+            status: 'no_schedule',
             createdAt: new Date().toISOString()
         };
+
+        if (!schedule) {
+            report.status = 'no_schedule';
+            return report;
+        }
 
         const punchIn = punches.find(p => p.type === 'punchIn');
         const punchOut = punches.find(p => p.type === 'punchOut');
 
         if (punchIn) {
-            report.punchIn = punchIn;
-            if (punchIn.status === 'late') {
-                report.isLate = true;
-            }
+            report.punchIn = punchIn.time;
+            report.isLate = punchIn.status === 'late';
         }
 
         if (punchOut) {
-            report.punchOut = punchOut;
-            if (punchOut.status === 'early') {
-                report.isEarly = true;
-            }
+            report.punchOut = punchOut.time;
+            report.isEarly = punchOut.status === 'early';
         }
 
-        if (schedule) {
-            if (!punchIn || !punchOut) {
-                report.isAbsent = true;
-            }
-
-            if (punchIn && punchOut) {
-                report.workHours = this.calculateWorkHours(punchIn.time, punchOut.time);
-            }
+        if (punchIn && punchOut) {
+            report.workHours = PunchManager.calculateWorkHours(punchIn.time, punchOut.time);
         }
 
-        this.saveReport(report);
+        report.status = this.determineReportStatus(schedule, punches);
+        report.updatedAt = new Date().toISOString();
+
         return report;
     }
 
     /**
-     * 计算每日考勤状态
+     * 确定日报状态
      * @param {Object} schedule - 排班信息
      * @param {Array} punches - 打卡记录
      * @returns {string} 状态类型
      */
-    static calculateDailyStatus(schedule, punches) {
+    static determineReportStatus(schedule, punches) {
         if (!schedule) {
             return 'no_schedule';
         }
@@ -520,15 +483,15 @@ class ReportManager {
      */
     static calculateWorkHours(startTime, endTime) {
         if (!startTime || !endTime) return 0;
-        
+
         const startMinutes = PunchManager.timeToMinutes(startTime);
         const endMinutes = PunchManager.timeToMinutes(endTime);
-        
+
         let minutes = endMinutes - startMinutes;
         if (minutes < 0) {
             minutes += 24 * 60;
         }
-        
+
         return Math.round((minutes / 60) * 100) / 100;
     }
 
@@ -540,13 +503,13 @@ class ReportManager {
     static saveReport(report) {
         const reports = this.getAllReports();
         const existingIndex = reports.findIndex(r => r.date === report.date);
-        
+
         if (existingIndex >= 0) {
             reports[existingIndex] = { ...reports[existingIndex], ...report };
         } else {
             reports.push(report);
         }
-        
+
         StorageManager.set(STORAGE_KEYS.DAILY_REPORTS, reports);
         return report;
     }
@@ -573,7 +536,7 @@ class ReportManager {
 
         schedules.forEach(schedule => {
             const report = reports.find(r => r.date === schedule.date);
-            
+
             if (report) {
                 if (report.punchIn && report.punchOut) {
                     stats.attendedDays++;
@@ -615,14 +578,14 @@ class ReportManager {
 
 /**
  * 班次管理类
- * 负责自定义班次的管理和操作
+ * 负责班次的管理和操作，支持默认班次和自定义班次的统一管理
  */
 class ShiftManager {
     /**
-     * 获取默认班次
+     * 获取默认班次定义
      * @returns {Array} 默认班次数组
      */
-    static getDefaultShifts() {
+    static getDefaultShiftDefinitions() {
         return [
             {
                 id: 'morning',
@@ -631,6 +594,7 @@ class ShiftManager {
                 endTime: '17:00',
                 description: '08:00-17:00',
                 isDefault: true,
+                isActive: true,
                 createdAt: new Date().toISOString()
             },
             {
@@ -640,6 +604,7 @@ class ShiftManager {
                 endTime: '18:00',
                 description: '09:00-18:00',
                 isDefault: true,
+                isActive: true,
                 createdAt: new Date().toISOString()
             },
             {
@@ -649,6 +614,7 @@ class ShiftManager {
                 endTime: '23:00',
                 description: '14:00-23:00',
                 isDefault: true,
+                isActive: true,
                 createdAt: new Date().toISOString()
             },
             {
@@ -658,9 +624,27 @@ class ShiftManager {
                 endTime: '07:00',
                 description: '22:00-07:00 (次日)',
                 isDefault: true,
+                isActive: true,
                 createdAt: new Date().toISOString()
             }
         ];
+    }
+
+    /**
+     * 获取默认班次（包含覆盖的修改）
+     * @returns {Array} 默认班次数组
+     */
+    static getDefaultShifts() {
+        const defaultDefinitions = this.getDefaultShiftDefinitions();
+        const overrides = StorageManager.get(STORAGE_KEYS.DEFAULT_SHIFTS_OVERRIDE, {});
+
+        return defaultDefinitions.map(shift => {
+            const override = overrides[shift.id];
+            if (override) {
+                return { ...shift, ...override };
+            }
+            return { ...shift, isActive: true };
+        });
     }
 
     /**
@@ -670,17 +654,17 @@ class ShiftManager {
     static getAllShifts() {
         const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
         const defaultShifts = this.getDefaultShifts();
-        
+
         return [...defaultShifts, ...customShifts];
     }
 
     /**
-     * 获取所有可选择的班次（不包含已删除的）
+     * 获取所有可选择的班次（不包括已删除和已停用的）
      * @returns {Array} 班次数组
      */
     static getAvailableShifts() {
         const allShifts = this.getAllShifts();
-        return allShifts.filter(s => !s.isDeleted);
+        return allShifts.filter(s => !s.isDeleted && s.isActive !== false);
     }
 
     /**
@@ -694,17 +678,19 @@ class ShiftManager {
     }
 
     /**
-     * 保存自定义班次
+     * 保存班次（支持默认班次和自定义班次）
      * @param {Object} shift - 班次对象
-     * @returns {Object} 保存后的班次对象
+     * @returns {Object|null} 保存后的班次对象或null
      */
     static saveShift(shift) {
-        const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
-        
-        if (shift.id && !shift.id.startsWith('custom_')) {
-            UIUtils.showToast('默认班次不可修改', 'error');
-            return null;
+        const defaultShifts = this.getDefaultShiftDefinitions();
+        const isDefaultShift = defaultShifts.some(s => s.id === shift.id);
+
+        if (isDefaultShift) {
+            return this.saveDefaultShiftOverride(shift);
         }
+
+        const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
 
         if (shift.id) {
             const existingIndex = customShifts.findIndex(s => s.id === shift.id);
@@ -717,38 +703,77 @@ class ShiftManager {
             shift.id = this.generateId();
             shift.isDefault = false;
             shift.isDeleted = false;
+            shift.isActive = true;
             shift.createdAt = new Date().toISOString();
             customShifts.push(shift);
         }
 
         shift.description = `${shift.startTime}-${shift.endTime}`;
         StorageManager.set(STORAGE_KEYS.SHIFTS, customShifts);
-        
+
         return shift;
     }
 
     /**
-     * 删除班次（软删除）
+     * 保存默认班次的覆盖修改
+     * @param {Object} shift - 班次对象
+     * @returns {Object} 保存后的班次对象
+     */
+    static saveDefaultShiftOverride(shift) {
+        const overrides = StorageManager.get(STORAGE_KEYS.DEFAULT_SHIFTS_OVERRIDE, {});
+        
+        overrides[shift.id] = {
+            name: shift.name,
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+            description: `${shift.startTime}-${shift.endTime}`,
+            isActive: shift.isActive !== false,
+            updatedAt: new Date().toISOString()
+        };
+
+        StorageManager.set(STORAGE_KEYS.DEFAULT_SHIFTS_OVERRIDE, overrides);
+        return { ...shift, isDefault: true };
+    }
+
+    /**
+     * 切换班次启用/停用状态
+     * @param {string} id - 班次ID
+     * @returns {Object|null} 更新后的班次对象或null
+     */
+    static toggleShiftActive(id) {
+        const shift = this.getShiftById(id);
+        if (!shift) return null;
+
+        const newStatus = shift.isActive === false;
+        shift.isActive = newStatus;
+
+        return this.saveShift(shift);
+    }
+
+    /**
+     * 删除班次（软删除，自定义班次才可以删除）
      * @param {string} id - 班次ID
      * @returns {boolean} 是否删除成功
      */
     static deleteShift(id) {
+        const defaultShifts = this.getDefaultShiftDefinitions();
+        const isDefaultShift = defaultShifts.some(s => s.id === id);
+
+        if (isDefaultShift) {
+            UIUtils.showToast('默认班次不可删除，可通过停用隐藏', 'warning');
+            return false;
+        }
+
         const customShifts = StorageManager.get(STORAGE_KEYS.SHIFTS, []);
         const shiftIndex = customShifts.findIndex(s => s.id === id);
-        
+
         if (shiftIndex < 0) {
-            const defaultShifts = this.getDefaultShifts();
-            const isDefault = defaultShifts.some(s => s.id === id);
-            if (isDefault) {
-                UIUtils.showToast('默认班次不可删除', 'error');
-                return false;
-            }
             return false;
         }
 
         customShifts[shiftIndex].isDeleted = true;
         customShifts[shiftIndex].deletedAt = new Date().toISOString();
-        
+
         StorageManager.set(STORAGE_KEYS.SHIFTS, customShifts);
         return true;
     }
@@ -770,7 +795,7 @@ class ShiftManager {
      */
     static getShiftInfo(shiftType, customStartTime = null, customEndTime = null) {
         const shift = this.getShiftById(shiftType);
-        
+
         if (shift) {
             return {
                 name: shift.name,
@@ -798,7 +823,6 @@ class ShiftManager {
     }
 }
 
-// 导出模块（供其他JS文件使用）
 window.StorageManager = StorageManager;
 window.ScheduleManager = ScheduleManager;
 window.PunchManager = PunchManager;
